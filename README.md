@@ -1,61 +1,29 @@
-# Provision Global — AWS ECS Fargate Deployment Platform
+# Provision Global — AWS ECS Fargate Deployment Project
 
-> **Project Status:** **Full lifecycle completed** — designed, deployed to AWS (`us-west-1`), verified live over HTTPS at `https://app.provisionglobal.org`, and **cleanly torn down** (52/52 `dev` resources and bootstrap state removed; currently offline to avoid ongoing charges). The existing root website `provisionglobal.org` was never modified and remained unaffected throughout.
+> **Project Status:** **Completed & intentionally torn down** — deployed to AWS (`us-west-1`), verified live over HTTPS at `https://app.provisionglobal.org`, and cleanly destroyed to prevent recurring AWS charges. This environment is **not currently running** and is **not claimed as a production-ready template as-is**. The existing root website `provisionglobal.org` remained untouched throughout.
 
-An end-to-end cloud engineering project delivering a Terraform-managed **Amazon ECS Fargate** deployment of a containerized web application ([IT Tools](https://github.com/CorentinTh/it-tools), Vue 3 + Vite) using **passwordless GitHub Actions OIDC CI/CD**, **least-privilege IAM role separation**, **hardened non-root containers**, and **human-gated engineering approvals**.
+This is an end-to-end AWS ECS Fargate cloud engineering project covering infrastructure automation with Terraform, secure GitHub Actions CI/CD, container hardening, cloud operations, testing, security reviews, and human-directed AI agent collaboration.
 
-The project was built under a structured, **human-directed, agent-assisted DevOps workflow**: I acted as the technical lead owning requirements, architecture decisions, security/cost trade-offs, AWS credentials, and go/no-go approvals, while delegating scoped research, implementation, testing, and independent review tasks across specialized subagents and automated verification tools.
-
----
-
-## Executive Summary
-
-Moving a web application onto AWS cleanly requires more than writing a Dockerfile and clicking through the console. Small teams routinely hit the same risks: disrupting an existing live domain, leaving static administrator keys in CI, shipping misconfigured containers that fail outside local Docker, or paying for idle cloud resources with no budget alerts.
-
-This repository documents and implements a repeatable, auditable workflow that takes an existing web application from initial read-only discovery through hardened deployment, live HTTPS verification, and clean teardown:
-
-- **Zero disruption to existing production DNS:** Subdomain-only TLS certificate and explicit `CNAME` override kept `provisionglobal.org` untouched.
-- **No static AWS keys in CI/CD:** GitHub Actions authenticated via OIDC across four separated IAM roles pinned to immutable repository subject IDs.
-- **Verified cloud lifecycle, not a tutorial:** Provisioned, debugged against real AWS runtime errors, verified live over HTTP/2 + TLS 1.3, and fully torn down back to zero billable `dev` and bootstrap resources.
-- **Transparent limitations:** Explicitly documents known upstream npm/Alpine CVEs, GPLv3 licensing boundaries, local-vs-CI scanner gaps, and why **S3 + CloudFront (~$0–$2/mo)** is usually the better cost fit than **ECS Fargate (~$73–$77/mo)** for purely static frontends.
+I acted as the technical lead and retained responsibility for architecture, technical decisions, security boundaries, AWS access, cost control, deployment approval, validation, and teardown. Specialized AI agents supported research, architecture review, local implementation, testing, troubleshooting, and documentation under explicit read-only and approval constraints. The repository documents the complete engineering lifecycle — decisions, issues encountered, verification results, deployment, and teardown.
 
 ---
 
-## Problem Statement & Objectives
+## Technical Project Overview
 
-**Problem:** Deliver a secure, reproducible AWS ECS Fargate deployment on a brand-new AWS account without breaking an existing root business website, storing long-lived credentials, losing track of costs, or relying on ad-hoc console changes.
+**In plain English:** This project takes an existing web application ([IT Tools](https://github.com/CorentinTh/it-tools), a Vue 3 + Vite utility suite), packages it into a locked-down Docker container, and runs it on AWS inside a private network behind an HTTPS load balancer — with automated builds, deployments, health monitoring, and billing alerts managed as code rather than manual console clicks. Once verified end-to-end, the entire environment was intentionally torn down so no recurring AWS charges continue.
 
-**Objectives:**
-1. Assess the application and dependencies from direct repository evidence before making changes.
-2. Separate architecture, implementation, QA verification, and security/cost review using clear boundaries and written approval gates.
-3. Build modular Terraform infrastructure and GitHub Actions OIDC pipelines with immutable container tags and automatic rollback.
-4. Harden the container runtime (non-root, read-only root filesystem, dropped Linux capabilities, stdout/stderr logs, security headers).
-5. Prove full lifecycle control: deploy, verify live HTTPS/health/error behavior, troubleshoot real AWS failures, and tear everything down cleanly when no longer needed.
-
----
-
-## My Engineering Role & Contributions
-
-I served as **Technical Lead and Project Owner**. Specialized agents accelerated drafting, static analysis, and parallel review, but **all technical direction, AWS account access, approval decisions, and live execution remained under my direct control**:
-
-| Responsibility | What I Owned Directly |
-| --- | --- |
-| **Direction & Scope** | Defined project goals, selected the target `us-west-1` region and `256/512` dev sizing, approved phased scope boundaries (S0–S2, then S3, then dual-repo separation), and deliberately deferred unapproved licensing/production toggles. |
-| **Architecture & Domain Safety** | Chose ECS Fargate as the container platform reference despite noting S3 + CloudFront is cheaper for static SPAs; mandated strict isolation of `provisionglobal.org` and separated the clean live repo from the original history and commercial starter kit. |
-| **Workflow & Review Design** | Structured the specialized review roles with read-only separation of duties (`aws_cloud_architect`, `security_cost_reviewer`), required evidence-backed verification rather than claims, and resolved disagreements on IAM scoping and licensing. |
-| **Live AWS & DNS Control** | Retained sole access to AWS credentials, ran local `terraform apply` for bootstrap/IAM/service-linked roles/ACM requests, reviewed every Terraform plan before approval, configured both external DNS `CNAME` records, confirmed SNS billing alerts, and verified resource deletion directly in AWS. |
-| **Production Issue Oversight** | Evaluated and approved targeted fixes (refusing to widen IAM permissions for `ecr:GetAuthorizationToken` or `iam:CreateServiceLinkedRole`, preserving immutable OIDC subject claims, and approving the minimal `tmp-init` approach after reviewing Fargate constraints). |
-| **Lifecycle & Cost Accountability** | Authorized the controlled full teardown (`52/52` `dev` resources + versioned S3 state bucket emptied of `41` versions/markers and removed) to bring runtime spend back to `$0`. |
-
----
-
-## System Architecture
+**Technical architecture:**
+- **Application & Container:** Vue 3 + Vite 4 + TypeScript frontend (`app/`, GNU GPLv3) built in a multi-stage `Dockerfile` (`node:22-alpine` builder → digest-pinned `nginx:1.28-alpine` runtime) running as non-root `UID 101:101` on port `8080`, with `readonlyRootFilesystem = true`, dropped Linux capabilities, stdout/stderr logs, security headers, and `404` handling for missing `/assets/*` files.
+- **Networking & TLS:** Modular Terraform VPC (`10.0.0.0/16`) across two Availability Zones (`us-west-1a`, `us-west-1c`) with public and private subnets, one NAT Gateway, an S3 Gateway VPC Endpoint (`$0` gateway cost), an internet-facing Application Load Balancer (`HTTP -> HTTPS 301`, `ELBSecurityPolicy-TLS13-1-2-2021-06`, `drop_invalid_header_fields = true`), and a DNS-validated ACM certificate scoped strictly to `app.provisionglobal.org`.
+- **Compute & Registry:** Amazon ECR (`image_tag_mutability = "IMMUTABLE"`, `scan_on_push = true`, lifecycle retention) feeding an Amazon ECS Fargate service (`256` CPU / `512` MiB, `desired_count = 1` in `dev`) with private-subnet-only task networking, a 1-second `tmp-init` container for Fargate's ephemeral `/tmp` volume, and a deployment circuit breaker with automatic rollback.
+- **Observability & Cost Controls:** CloudWatch Logs (`7`-day retention, `/health` silenced from access logs), five CloudWatch metric alarms (unhealthy targets, ALB 5xx, target 5xx, CPU >80%, memory >80%), SNS email alerts, and a `$90/mo` AWS Budget alert (**alert-only — not a spending cap**).
+- **CI/CD & Identity:** Five SHA-pinned GitHub Actions workflows (`ci`, `build-push`, `deploy`, `terraform`, `terraform-destroy`) using passwordless **GitHub OIDC** federation and separated least-privilege IAM roles (`tf-plan`, `tf-apply`, `ecr-push`, `ecs-deploy`, plus optional `tf-destroy`) pinned to immutable GitHub repository subject IDs (`use_immutable_subject: true`), with encrypted S3 Terraform remote state and native `use_lockfile = true` locking.
 
 ```mermaid
 flowchart LR
     U["Users (Browser)"] --> DNS["External DNS (app CNAME)"]
     DNS --> ALB["Public ALB (HTTPS 443 / HTTP 301)"]
-    ACM["ACM Public Cert (subdomain only)"] -. "TLS 1.3" .-> ALB
+    ACM["ACM Cert (subdomain only)"] -. "TLS 1.3" .-> ALB
     ALB --> TG["Target Group (IP mode, :8080, /health)"]
     TG --> ECS["ECS Fargate Task (Private Subnets, 256/512)"]
     ECS --> INIT["tmp-init (1s, chown/chmod /tmp)"]
@@ -70,103 +38,99 @@ flowchart LR
     GHA --> S3S["S3 Remote State (use_lockfile)"]
 ```
 
-*(Architecture diagram reflects the deployed and verified `dev` topology prior to teardown.)*
+*(Diagram illustrates the deployed and verified `dev` topology prior to teardown.)*
 
 ---
 
-## Team Organization & Workflow Lifecycle
+## Human-Directed AI Engineering Workflow
 
-To avoid single-pass blind generation, work was split into distinct engineering roles with explicit read-only vs. write boundaries (details in [docs/AGENT_TEAM_AND_ORCHESTRATION.md](docs/AGENT_TEAM_AND_ORCHESTRATION.md)):
+This project used a **human-directed, agent-assisted workflow** with explicit separation of duties — not an uncontrolled deployment. Read-only roles (`aws_cloud_architect`, `security_cost_reviewer`, `business_product_researcher`) had no write or command tools, and the remote environment had no AWS credentials.
 
-| Role | Access Scope | Primary Responsibility |
-| --- | --- | --- |
-| **Technical Lead (Human)** | Sole AWS/DNS/Merge Authority | Objectives, trade-offs, plan reviews, credentials, live approvals |
-| **Coordinator / Lead Architect** | Orchestration & synthesis | Task scoping, conflict resolution, dependency tracking, consolidated reports |
-| **Business & Product Researcher** | Read-only | Requirements, commercial/client fit, open questions, scope boundaries |
-| **AWS Cloud Architect** | Read-only | VPC/IAM/ECS/ALB/ECR design, ADRs, Well-Architected & HA trade-offs |
-| **DevOps & Terraform Engineer** | Local write (no live deploy) | Terraform modules, bootstrap IAM, GitHub Actions OIDC, Docker/ECR config |
-| **Software Developer** | Local write | Application fixes, `nginx.conf`, multi-stage Dockerfile, unit tests |
-| **QA & Testing Engineer** | Local write / test execution | Test plans, lint/typecheck/unit tests, RO-FS container smoke tests, validation |
-| **Security & Cost Reviewer** | Read-only (separation of duties) | IAM/OIDC/network/CVE review, `us-west-1` cost estimates, gate verdicts |
-
-```mermaid
-flowchart LR
-    P1["1. Discovery &\nAssessment"] --> P2["2. Architecture &\nCost Planning"]
-    P2 --> G1{"Human\nApproval"}
-    G1 --> P3["3. Local Build,\nHardening & Tests"]
-    P3 --> P4["4. Independent\nSecurity/Cost Review"]
-    P4 --> G2{"Human Plan &\nAWS Approval"}
-    G2 --> P5["5. Controlled Deploy\n& Live Verification"]
-    P5 --> P6["6. Clean Teardown\n& Post-Check"]
-```
-
-**Example Real-World Workflow (Condensed):**
-1. Inspected `app/` read-only → confirmed static Vue 3 + Vite SPA (GNU GPLv3), idle memory footprint (~5 MiB), and missing-asset `200 text/html` bug.
-2. Designed modular Terraform (`vpc`, `ecr`, `acm`, `alb`, `ecs`, `observability`, `bootstrap`), evaluated `256/512` dev sizing, and compared ECS Fargate vs. S3 + CloudFront.
-3. Hardened `Dockerfile` and `nginx.conf`, added `tmp-init` after hitting Fargate's `root:root 0755` `/tmp` volume behavior, removed unnecessary `amazon-ecr-login` in `deploy.yml`, and pinned all 4 IAM trust policies to GitHub's immutable OIDC subject prefix.
-4. Verified live HTTPS (`HTTP/2 200`, TLS 1.3), `/health`, `/assets/missing.js` (`404`), `301` redirect, and root domain isolation — then executed full teardown via `terraform-destroy.yml` and emptied/removed bootstrap state.
-
----
-
-## Technologies & Tools
-
-| Layer | Technologies |
+| Role | Function |
 | --- | --- |
-| **Application & Runtime** | Vue 3, Vite 4, TypeScript, Naive UI, `pnpm`, `node:22-alpine` (builder), digest-pinned `nginx:1.28-alpine` |
-| **AWS Platform** | VPC (2 AZs), NAT Gateway, S3 Gateway Endpoint, ALB, ACM, ECR, ECS Fargate, IAM + OIDC, CloudWatch Logs/Alarms, SNS, AWS Budgets, S3 |
-| **IaC & Automation** | Terraform `>= 1.10.0` (AWS Provider `6.55.0`), native S3 state locking (`use_lockfile`), GitHub Actions (SHA-pinned) |
-| **Validation & Security Tools** | `terraform fmt/validate`, `tflint`, `checkov`, `hadolint`, `actionlint`, `trivy`, `gitleaks`, ESLint, `vue-tsc`, Vitest, Docker RO-FS smoke tests |
+| **Technical Lead (Me)** | Objectives, architecture trade-offs, security/cost decisions, AWS credentials, plan review, DNS changes, and go/no-go approvals |
+| **Coordinator / Technical Architect** | Scoped tasks, tracked dependencies, coordinated cross-reviews, and consolidated verified evidence |
+| **Product & Technical Research** | Requirements, scope boundaries, licensing context, and open questions (read-only) |
+| **AWS Cloud Architect** | VPC/IAM/ECS/ALB/ECR design, Well-Architected trade-offs, and HA recommendations (read-only) |
+| **Terraform & DevOps Implementation** | Modular Terraform, bootstrap IAM, Docker/ECR integration, and GitHub Actions OIDC workflows (local write only) |
+| **Application Development** | Application fixes, `nginx.conf`, multi-stage `Dockerfile`, and unit tests (local write only) |
+| **QA & Testing** | Lint/typecheck/unit test execution, container RO-FS smoke tests, and verification checklists |
+| **Security & Cost Review** | Independent IAM/OIDC/network/CVE audits and `us-west-1` cost reviews (read-only) |
 
----
-
-## Verified Results & Key Lessons
-
-| Milestone | Verified Evidence |
+| Ownership Layer | Summary |
 | --- | --- |
-| **Live Deployment** | `https://app.provisionglobal.org/` returned `HTTP/2 200` (TLS 1.3, `ssl_verify_result=0`, HSTS/CSP/XFO/nosniff), `/health` returned `{"status":"ok"}`, `/assets/missing.js` returned `404`, HTTP redirected `301` → HTTPS. |
-| **Zero Root-Domain Impact** | Root `provisionglobal.org` kept its original `A` record and remained healthy (`HTTP 302`, valid TLS) throughout deployment and teardown. |
-| **Automated CI/CD & Rollback** | Verified `CI`, `terraform.yml`, `build-push.yml`, `deploy.yml` (1m12s rollout with health check), and `terraform-destroy.yml` (3m10s). Deployment circuit breaker rolled back cleanly when the initial `/tmp` issue occurred. |
-| **Full Clean Teardown** | `52/52` `dev` resources destroyed; AWS CLI checks confirmed `0` ALBs, `0` NAT GWs, `0` EIPs, `0` non-default VPCs, `0` ECS clusters, `0` ECR repos, `0` ACM certs, `0` log groups/alarms, `0` SNS topics, `None` budgets; S3 state bucket emptied (`41` versions/markers) and destroyed. |
+| **Work performed by AI agents** | Code/config inspection, drafting Terraform and workflow diffs, running local tests/scans, parallel review feedback, troubleshooting analysis, and drafting documentation |
+| **Work reviewed or approved by me** | Scope phases, Terraform diffs and plans, CVE/licensing reports, targeted runtime fixes (`tmp-init`, `deploy.yml` ECR login removal), repository separation, and documentation accuracy |
+| **Decisions & responsibilities retained by me** | Target region (`us-west-1`), `256/512` `dev` sizing, choosing ECS Fargate over S3 + CloudFront for this demo, keeping root `LICENSE` inactive pending legal review, and accepting `dev` limitations |
+| **Actions requiring my AWS credentials / direct approval** | Local `infra/bootstrap/` applies, OIDC trust updates, one-time ELB/ECS service-linked role creation, targeted ACM request, external DNS `CNAME` edits, SNS confirmation, ECR image deletion, `terraform-destroy.yml`, and AWS CLI post-destroy verification |
 
-**Top Engineering Lessons:**
-- Local Docker `--tmpfs /tmp` behaves differently from AWS Fargate empty ephemeral volumes (`root:root 0755`), and Fargate permits only `SYS_PTRACE` in `capabilities.add`.
-- GitHub immutable OIDC `sub` claims include numeric owner/repo IDs, and declaring `environment: <name>` replaces `:ref:refs/heads/...` with `:environment:<name>`.
-- Removing an unnecessary workflow step (`amazon-ecr-login` in `deploy.yml`) is safer than widening IAM permissions.
-- Scaling ECS to `0` stops compute billing only — NAT Gateways and ALBs continue charging 24/7 until destroyed, and AWS Budgets are **alerts, not spending caps**.
+Full role boundaries and cross-review details: [docs/AGENT_TEAM_AND_ORCHESTRATION.md](docs/AGENT_TEAM_AND_ORCHESTRATION.md).
 
 ---
 
-## Current Limitations & Future Roadmap
+## Intentional Teardown & Cost Control
 
-- **Not a production-ready template as-is:** Live `dev` used `1` Fargate task and `1` NAT Gateway with WAF, ALB access logs, VPC Flow Logs, CMK KMS, Container Insights, and autoscaling disabled to manage cost (production toggles exist in `infra/envs/prod.tfvars.example`).
-- **Known dependency & image CVEs:** Upstream `it-tools` (`2024.10.22-7ca5933`) carries `160` prod npm advisories (`1` critical `crypto-js@4.1.1`) and the pinned `nginx:1.28-alpine` snapshot had `105` Alpine OS CVEs at audit time ([DEPENDENCY_CVE_REPORT.md](DEPENDENCY_CVE_REPORT.md)).
-- **CI scanner gap:** `tflint`, `checkov`, `hadolint`, `actionlint`, `gitleaks`, and `trivy` ran locally during prep — wiring them directly into `.github/workflows/ci.yml` is Priority #1.
-- **Licensing boundary:** `app/` is derived from upstream `CorentinTh/it-tools` (GNU GPLv3, `app/LICENSE`). No root `LICENSE` is activated pending legal scope review ([LICENSES.md](LICENSES.md)).
-- **Next technical milestones:** CI security gates → dependency/base-image remediation → parallel S3 + CloudFront benchmark (`infra/examples/static-spa/`) → PR-level Terraform plan visibility + tighter `tf-apply` IAM → optional synthetic uptime monitoring.
+After live verification succeeded (`HTTP/2 200` on `/` and `/health`, `TLS verify: 0`, `404` on `/assets/missing.js`, `301` HTTP → HTTPS redirect, and `deploy.yml` rolling update in `1m12s`), the environment was **intentionally destroyed** to prevent unnecessary recurring charges (~$73–$77/mo always-on in `us-west-1`). Treating teardown as a planned milestone demonstrates cost awareness, clean lifecycle management, and responsible cloud engineering.
+
+**Verified teardown results:**
+- **`52 of 52`** targeted `dev` resources destroyed via `terraform-destroy.yml` (`3m10s`, zero errors) after clearing ECR images.
+- **Direct AWS CLI checks (`us-west-1`)** returned empty / `None` for project ALBs, NAT Gateways, Elastic IPs, non-default VPCs, ECS clusters, ECR repositories, ACM certificates, CloudWatch log groups, CloudWatch alarms, SNS topics, and AWS Budgets.
+- **Remote state cleanup:** All **`41`** object versions and delete markers were deleted from the versioned Terraform state bucket (`Bucket is completely empty`), and bootstrap teardown was executed locally (temporarily removing `prevent_destroy = true`). *(Note: final post-bootstrap blank CLI output for S3/OIDC/IAM roles was not pasted into retained verification logs.)*
+- **Root domain unaffected:** `provisionglobal.org` retained its original `A` record and responded `HTTP 302` (`TLS verify: 0`) before, during, and after teardown.
 
 ---
 
-## Documentation Navigation
+## Security & Quality Engineering
 
-Start with **[docs/README.md](docs/README.md)** for reading paths by audience, or jump directly to any document:
-
-| Document | Focus |
+| Category | Checks & Controls |
 | --- | --- |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, request flow, VPC/SG/ALB/ACM/ECR/ECS/IAM/CloudWatch design |
-| [docs/AGENT_TEAM_AND_ORCHESTRATION.md](docs/AGENT_TEAM_AND_ORCHESTRATION.md) | Team structure, tool boundaries, delegation, cross-review, and real vs. local limits |
-| [docs/ENGINEERING_WORKFLOW_AND_DISCOVERY.md](docs/ENGINEERING_WORKFLOW_AND_DISCOVERY.md) | End-to-end lifecycle, repo discovery, AWS planning, and worked example |
-| [docs/TERRAFORM_AND_CICD.md](docs/TERRAFORM_AND_CICD.md) | Terraform modules, S3 state locking, Docker hardening, GitHub Actions OIDC pipelines |
-| [docs/SECURITY_COST_AND_RELIABILITY.md](docs/SECURITY_COST_AND_RELIABILITY.md) | Least-privilege IAM, network/TLS/container security, CVE status, `us-west-1` costs, HA gaps |
-| [docs/TESTING_AND_APPROVAL_CONTROLS.md](docs/TESTING_AND_APPROVAL_CONTROLS.md) | Quality/security checks, verification matrix, and human approval gates |
-| [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) | Health checks, logs, real troubleshooting cases, rollback, and verified teardown |
-| [docs/RESULTS_AND_LESSONS_LEARNED.md](docs/RESULTS_AND_LESSONS_LEARNED.md) | Full outcomes, lessons learned, limitations, and prioritized technical roadmap |
-| [docs/PROVISION_GLOBAL_CASE_STUDY.md](docs/PROVISION_GLOBAL_CASE_STUDY.md) | Concise client-facing overview for Provision Global |
+| **1. Wired into GitHub Actions CI (`ci.yml` / `terraform.yml`)** | ESLint (`pnpm lint`), `vue-tsc` (`pnpm typecheck`), Vitest (`pnpm test:unit:run`), production Vite build, `terraform fmt -check -recursive`, `terraform init -backend=false`, `terraform validate`, plus credentialed `terraform plan` on pushes to `main` (redacted resource summary) and ECR `scan_on_push = true` (advisory only) |
+| **2. Run locally or manually during engineering** | `tflint`, `checkov` (`Dockerfile` + `ecs/main.tf`), `hadolint`, `actionlint`, `trivy` (`config` & `image`), `gitleaks`, `pnpm audit --prod`, Docker `--read-only` / `--cap-drop ALL` / non-root `101:101` smoke tests, security header inspection (`HSTS`, `CSP`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), and `dig`/`curl`/AWS CLI verification |
+| **3. Planned / not yet implemented** | Wiring `tflint`, `checkov`, `hadolint`, `actionlint`, `gitleaks`, and `trivy` directly into `.github/workflows/ci.yml` as automated PR gates; PR-level `terraform plan` comments; automated CVE remediation; Playwright e2e execution against a deployed environment; load testing; and synthetic external uptime checks |
 
-Supporting reports: [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md) · [DEPENDENCY_CVE_REPORT.md](DEPENDENCY_CVE_REPORT.md) · [LICENSES.md](LICENSES.md) · [LICENSING_REPORT.md](LICENSING_REPORT.md)
+Detailed verification evidence and approval gates: [docs/TESTING_AND_APPROVAL_CONTROLS.md](docs/TESTING_AND_APPROVAL_CONTROLS.md).
 
 ---
 
-## Quick Local Validation (Offline — No AWS Credentials Needed)
+## Limitations & Engineering Tradeoffs
+
+These are known tradeoffs of the cost-conscious `dev` scope and demo application — none are hidden or claimed as fixed:
+
+- **Single-task, single-NAT `dev` topology:** Used `1` Fargate task and `1` NAT Gateway (`us-west-1a`) to keep dev spend lower; an AZ outage interrupts service or outbound access.
+- **Production hardening toggles disabled in `dev`:** WAFv2, ALB access logs, ALB deletion protection, VPC Flow Logs, customer-managed KMS keys, Container Insights, and autoscaling are coded (`infra/envs/prod.tfvars.example`) but were turned off in `dev`.
+- **Known dependency & base-image CVEs:** Upstream `it-tools` (`2024.10.22-7ca5933`) had `160` production npm advisories (`1` critical `crypto-js@4.1.1`) and the pinned `nginx:1.28-alpine` digest had `105` Alpine OS CVEs at audit time ([DEPENDENCY_CVE_REPORT.md](DEPENDENCY_CVE_REPORT.md)). Not approved for sensitive production data without remediation.
+- **CI scanner integration gap:** Security/IaC linters ran locally only, not yet as automated blocking jobs in `.github/workflows/ci.yml`.
+- **Minor IAM gap & manual DNS/bootstrap:** `tf-plan` lacked `budgets:ListTagsForResource` on the final post-cutover plan test (documented for the next bootstrap); external DNS lived outside Terraform; and `infra/bootstrap/` state ran locally prior to teardown.
+- **Licensing boundary:** `app/` is derived from upstream `CorentinTh/it-tools` (**GNU GPLv3**, `app/LICENSE`). No root `LICENSE` is activated pending legal scope review ([LICENSES.md](LICENSES.md)).
+- **Cost fit tradeoff:** ECS Fargate (~$73–$77/mo always-on `dev`) is heavier than **S3 + CloudFront (~$0–$2/mo)** for a purely static frontend. An optional `infra/modules/static_spa/` module is included for static-only workloads.
+
+---
+
+## Documentation Index
+
+| Audience | Recommended Starting Path |
+| --- | --- |
+| **Recruiters & Engineering Managers** | This README → [Results & Lessons Learned](docs/RESULTS_AND_LESSONS_LEARNED.md) → [Agent Team & Orchestration](docs/AGENT_TEAM_AND_ORCHESTRATION.md) |
+| **Technical Reviewers (Cloud / DevOps / Security)** | [Architecture](docs/ARCHITECTURE.md) → [Terraform, Docker & CI/CD](docs/TERRAFORM_AND_CICD.md) → [Security, Cost & Reliability](docs/SECURITY_COST_AND_RELIABILITY.md) → [Testing & Approval Controls](docs/TESTING_AND_APPROVAL_CONTROLS.md) → [Operations Runbook](docs/OPERATIONS_RUNBOOK.md) |
+| **Potential Clients (Provision Global)** | [Provision Global Case Study](docs/PROVISION_GLOBAL_CASE_STUDY.md) *(internal reference architecture — not a paid client engagement)* → [AWS Cost Estimate](AWS_COST_ESTIMATE.md) |
+
+Full document list under `docs/`:
+- [docs/README.md](docs/README.md) — Navigation guide
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — AWS topology, request flow, networking, and component breakdown
+- [docs/AGENT_TEAM_AND_ORCHESTRATION.md](docs/AGENT_TEAM_AND_ORCHESTRATION.md) — Role definitions, tool boundaries, cross-review, and ownership split
+- [docs/ENGINEERING_WORKFLOW_AND_DISCOVERY.md](docs/ENGINEERING_WORKFLOW_AND_DISCOVERY.md) — Lifecycle phases, repo discovery, planning decisions, and worked example
+- [docs/TERRAFORM_AND_CICD.md](docs/TERRAFORM_AND_CICD.md) — Modular Terraform, S3 native state locking, Docker hardening, and GitHub Actions OIDC
+- [docs/SECURITY_COST_AND_RELIABILITY.md](docs/SECURITY_COST_AND_RELIABILITY.md) — IAM least privilege, network/TLS/container security, `us-west-1` costs, HA gaps, and roadmap
+- [docs/TESTING_AND_APPROVAL_CONTROLS.md](docs/TESTING_AND_APPROVAL_CONTROLS.md) — CI vs. local vs. planned checks, live verification evidence, and human approval gates
+- [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) — Health checks, CloudWatch logs, troubleshooting, rollback, and teardown commands
+- [docs/RESULTS_AND_LESSONS_LEARNED.md](docs/RESULTS_AND_LESSONS_LEARNED.md) — Verified outcomes, engineering lessons, limitations, and prioritized roadmap
+- [docs/PROVISION_GLOBAL_CASE_STUDY.md](docs/PROVISION_GLOBAL_CASE_STUDY.md) — Reference architecture overview framed for small-business migrations
+
+Supporting reports preserved at root: [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md) · [DEPENDENCY_CVE_REPORT.md](DEPENDENCY_CVE_REPORT.md) · [LICENSES.md](LICENSES.md) · [LICENSING_REPORT.md](LICENSING_REPORT.md) · [APACHE_2_0_LICENSING_PROPOSAL.md](APACHE_2_0_LICENSING_PROPOSAL.md)
+
+---
+
+## Local Offline Validation (No AWS Credentials Required)
 
 ```bash
 docker build -t it-tools-frontend .

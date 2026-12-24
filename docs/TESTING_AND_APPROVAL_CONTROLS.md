@@ -6,31 +6,45 @@ This document records **which checks actually ran**, what evidence supported eac
 
 ## 1. Validation & Testing Matrix
 
-### What Executed Locally vs. in GitHub Actions
+### 1.1 Checks Actually Wired Into GitHub Actions CI
+| Check | Workflow | Result |
+| --- | --- | --- |
+| `pnpm lint` (ESLint) | `ci.yml` | Passed (`0` errors; `3` pre-existing UnoCSS ordering warnings) |
+| `pnpm typecheck` (`vue-tsc`) | `ci.yml` | Passed (exit `0`) |
+| `pnpm test:unit:run` (Vitest) | `ci.yml` | Passed (`35/35` files, `148/148` tests) |
+| `VITE_VERCEL_ENV=production pnpm build` | `ci.yml` | Passed |
+| `terraform fmt -check -recursive` | `ci.yml` / `terraform.yml` | Passed |
+| `terraform init -backend=false` & `terraform validate` (`infra/`) | `ci.yml` / `terraform.yml` | Passed (`Success! The configuration is valid.`) |
+| Credentialed `terraform plan -lock=false` (redacted summary) | `terraform.yml` (`push` to `main`) | Post-cutover test confirmed OIDC + S3 state access; failed only on missing `budgets:ListTagsForResource` on `tf-plan` |
+| Amazon ECR `scan_on_push = true` | AWS ECR (post-push) | Configured in `infra/modules/ecr/main.tf` *(advisory only — does not block deployments)* |
 
-| Check / Tool | Scope | Ran in CI (`ci.yml`)? | Verified Result |
-| --- | --- | --- | --- |
-| `pnpm lint` (ESLint) | `app/` source | **Yes** | Passed (`0` errors; `3` pre-existing UnoCSS ordering warnings) |
-| `pnpm typecheck` (`vue-tsc`) | `app/` TypeScript | **Yes** | Passed (exit `0`) |
-| `pnpm test:unit:run` (Vitest) | `app/` unit tests | **Yes** | Passed (`35/35` files, `148/148` tests after hardening fixes) |
-| `VITE_VERCEL_ENV=production pnpm build` | Production SPA bundle | **Yes** | Passed |
-| `terraform fmt -check -recursive` | `infra/` | **Yes** | Passed |
-| `terraform validate` | `infra/` + `infra/bootstrap/` | **Yes** (`infra/`) / Local (`bootstrap/`) | Passed (`Success! The configuration is valid.`) |
-| `tflint` | `infra/` modules | Local only | Passed |
-| `checkov` | `Dockerfile` & `infra/modules/ecs/main.tf` | Local only | `Dockerfile`: `48/48` passed · `ecs/main.tf`: `32/33` passed (`CKV_AWS_65` Container Insights intentionally off in `dev`) |
-| `hadolint` | `Dockerfile` | Local only | Passed (exit `0`) |
-| `actionlint` | `.github/workflows/*.yml` | Local only | Passed |
-| `trivy config` | `Dockerfile` & `infra/` | Local only | `0` CRITICAL misconfigurations |
-| `gitleaks` | Working tree & commit scan (`.gitleaks.toml`) | Local only | `no leaks found` (narrow allowlist for public JWT.io sample literal and gitignored minified `app/dist/` helpers) |
-| Docker RO-FS smoke test | Built container (`--read-only`, `--cap-drop ALL`, `USER 101:101`) | Local only | `/health` `200`, `/assets/missing.js` `404` on stdout, `HEALTHCHECK` exit `0`, `STOPSIGNAL` clean exit `0` |
-| `pnpm audit --prod` & `trivy image` | Dependencies & OS packages | Local audit only | **Blocked for prod/client use** — `160` npm advisories (`1` critical `crypto-js@4.1.1`) & `105` Alpine OS CVEs documented in [DEPENDENCY_CVE_REPORT.md](../DEPENDENCY_CVE_REPORT.md) |
-| `infra/tests/contract.tftest.hcl` | Offline Terraform contract tests | Local | Present in repo for module contract validation |
+### 1.2 Checks Run Locally or Manually
+| Check / Tool | Scope | Verified Result |
+| --- | --- | --- |
+| `terraform validate` (`infra/bootstrap/`) | Bootstrap IAM/state stack | Passed locally |
+| `tflint` | `infra/` modules | Passed locally |
+| `checkov` | `Dockerfile` & `infra/modules/ecs/main.tf` | `Dockerfile`: `48/48` passed · `ecs/main.tf`: `32/33` passed (`CKV_AWS_65` Container Insights intentionally off in `dev`) |
+| `hadolint` | `Dockerfile` | Passed locally (exit `0`) |
+| `actionlint` | `.github/workflows/*.yml` | Passed locally |
+| `trivy config` | `Dockerfile` & `infra/` | `0` CRITICAL misconfigurations |
+| `gitleaks` | Working tree (`.gitleaks.toml`) | `no leaks found` (narrow allowlist for public JWT.io sample literal and gitignored minified `app/dist/` helpers) |
+| `pnpm audit --prod` & `trivy image` | Dependencies & OS packages | **Blocked for prod/client use** — `160` npm advisories (`1` critical `crypto-js@4.1.1`) & `105` Alpine OS CVEs documented in [DEPENDENCY_CVE_REPORT.md](../DEPENDENCY_CVE_REPORT.md) |
+| Docker RO-FS smoke test | Built container (`--read-only`, `--cap-drop ALL`, `USER 101:101`) | `/health` `200`, `/assets/missing.js` `404` on stdout, `HEALTHCHECK` exit `0`, `STOPSIGNAL` clean exit `0` |
+| `infra/tests/contract.tftest.hcl` | Offline Terraform contract tests | Present in repo for module contract validation |
 
-### Live Cloud Verification (Executed While `dev` Was Deployed)
+### 1.3 Checks Planned / Not Yet Implemented
+- Wiring `tflint`, `checkov`, `hadolint`, `actionlint`, `gitleaks`, and `trivy` directly into `.github/workflows/ci.yml` as automated PR gates
+- PR-level `terraform plan` comments before merge to `main`
+- Blocking ECR/container CVE gate and automated dependency remediation
+- Playwright end-to-end tests (`test:e2e` exists in `app/package.json` but was not run against a deployed AWS environment)
+- Load / stress testing (`256/512` sizing was validated for idle/light SPA traffic only)
+- Synthetic external uptime checks (Route 53 health check / canary)
+
+### 1.4 Live Cloud Verification (Executed While `dev` Was Deployed)
 
 | Test | Verification Method | Actual Output |
 | --- | --- | --- |
-| **OIDC Role Assumption** | GitHub Actions (`terraform.yml`, `build-push.yml`, `deploy.yml`, `terraform-destroy.yml`) | All roles authenticated with immutable `sub` prefix; zero static keys |
+| **OIDC Role Assumption** | GitHub Actions (`terraform.yml`, `build-push.yml`, `deploy.yml`, `terraform-destroy.yml`) | Roles authenticated with immutable `sub` prefix; zero static keys |
 | **HTTPS / TLS 1.3** | `curl -sS -D - https://app.provisionglobal.org/` | `HTTP/2 200`, `ssl_verify_result=0`, `server: nginx` (no version leak) |
 | **Security Headers** | Response header inspection | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS, CSP, `Cache-Control` verified |
 | **Health Endpoint** | `curl -i https://app.provisionglobal.org/health` | `HTTP/2 200`, `{"status":"ok"}` |
@@ -39,12 +53,8 @@ This document records **which checks actually ran**, what evidence supported eac
 | **Root Domain Isolation** | `dig +short A provisionglobal.org` & `curl https://provisionglobal.org/` | Original `A` record unchanged; `HTTP 302`, `ssl_verify_result=0` |
 | **Circuit Breaker Rollback** | Observed during initial Fargate `/tmp` crash | ECS detected `EssentialContainerExited` (`1`) and rolled back cleanly instead of hanging |
 | **Automated Deploy Rollout** | `deploy.yml` (`ecs wait services-stable` + health polling) | Passed in `1m12s` with live health check verification |
-| **Full Teardown Verification** | `terraform-destroy.yml` + direct AWS CLI checks across 10+ services | `52/52` destroyed; all `dev` resource queries blank; `41` S3 state versions/markers emptied & bootstrap removed |
-
-### Testing Honesty Note
-- **End-to-end Playwright tests (`app/`):** Configured in `app/package.json` (`test:e2e`), **not** executed against the live cloud deployment.
-- **Load / stress testing:** Not executed — `256/512` `dev` sizing was validated against idle/light SPA usage, not concurrent production traffic.
-- **CI security enforcement:** Local scans passed/reported findings, **not** yet automated as blocking checks inside `.github/workflows/ci.yml`.
+| **`dev` Teardown Verification** | `terraform-destroy.yml` + direct AWS CLI checks across 10+ services | `52/52` destroyed; all `dev` resource queries returned blank / `None` |
+| **Bootstrap State Cleanup** | Operator AWS CLI (`s3api list-object-versions` + `delete-objects`) | `41` versions/markers deleted (`Bucket is completely empty`); local `terraform destroy` confirmed completed by operator *(final blank S3/OIDC/IAM CLI output not pasted into retained logs)* |
 
 ---
 

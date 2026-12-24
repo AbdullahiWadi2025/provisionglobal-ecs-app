@@ -74,3 +74,14 @@ Clear boundaries matter when describing agent-assisted workflows:
   - External DNS changes (`CNAME` records) and SNS email subscription confirmation were manual human actions outside the repository.
   - Repository visibility changes, pull-request approvals on major scope boundaries, and license activation decisions remained strictly human-owned.
 - **What the workflow is NOT:** It is not an unattended system that discovers arbitrary apps, touches live AWS accounts, spends money, or merges risky changes on its own. Every phase crossing from local work to GitHub writes, AWS spend, or teardown required explicit Technical Lead direction.
+
+---
+
+## 5. Human vs. Agent Ownership Summary
+
+| Category | Examples From This Project |
+| --- | --- |
+| **Work performed by AI agents** | Read-only repository discovery, Terraform/Dockerfile/`nginx.conf`/workflow drafting, local static checks and container smoke tests, parallel Round 1/Round 2 reviews, error-log diagnosis, and documentation drafting |
+| **Work reviewed or approved by me** | Phased scope (S0–S2, S3, repo split), Terraform diffs and plans, CVE and licensing reports, minimal runtime fixes (`tmp-init`, `deploy.yml` ECR login removal), and documentation accuracy |
+| **Decisions & responsibilities retained by me** | Target region (`us-west-1`), `256/512` `dev` sizing, ECS Fargate vs. S3 + CloudFront selection, holding root `LICENSE` inactive pending legal review, and accepting `dev` limitations |
+| **Actions requiring my AWS credentials / direct approval** | Local `infra/bootstrap/` applies, OIDC trust-policy updates, one-time ELB/ECS service-linked role creation, targeted ACM request, external DNS `CNAME` edits, SNS email confirmation, ECR image deletion, `terraform-destroy.yml` authorization, direct AWS CLI verification, and bootstrap state emptying/teardown |
