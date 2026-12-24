@@ -54,7 +54,7 @@ This document records **which checks actually ran**, what evidence supported eac
 | **Circuit Breaker Rollback** | Observed during initial Fargate `/tmp` crash | ECS detected `EssentialContainerExited` (`1`) and rolled back cleanly instead of hanging |
 | **Automated Deploy Rollout** | `deploy.yml` (`ecs wait services-stable` + health polling) | Passed in `1m12s` with live health check verification |
 | **`dev` Teardown Verification** | `terraform-destroy.yml` + direct AWS CLI checks across 10+ services | `52/52` destroyed; all `dev` resource queries returned blank / `None` |
-| **Bootstrap State Cleanup** | Operator AWS CLI (`s3api list-object-versions` + `delete-objects`) | `41` versions/markers deleted (`Bucket is completely empty`); local `terraform destroy` confirmed completed by operator *(final blank S3/OIDC/IAM CLI output not pasted into retained logs)* |
+| **Bootstrap State Cleanup** | AWS CLI (`s3api list-object-versions` + `delete-objects`) | `41` versions/markers deleted (`Bucket is completely empty`); local `terraform destroy` completed *(final blank S3/OIDC/IAM CLI output was not captured in the saved verification notes)* |
 
 ---
 

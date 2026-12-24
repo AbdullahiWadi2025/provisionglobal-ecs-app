@@ -1,16 +1,16 @@
 # Provision Global — AWS ECS Fargate Deployment Project
 
-> **Project Status:** **Completed & intentionally torn down** — deployed to AWS (`us-west-1`), verified live over HTTPS at `https://app.provisionglobal.org`, and cleanly destroyed to prevent recurring AWS charges. This environment is **not currently running** and is **not claimed as a production-ready template as-is**. The existing root website `provisionglobal.org` remained untouched throughout.
+> **Project Status:** **Completed & intentionally torn down** — deployed to AWS (`us-west-1`), verified live over HTTPS at `https://app.provisionglobal.org`, and cleanly destroyed to prevent recurring AWS charges. This environment is **not currently running** and is **not a production-ready template as-is**. The existing root website `provisionglobal.org` remained untouched throughout.
 
 This is an end-to-end AWS ECS Fargate cloud engineering project covering infrastructure automation with Terraform, secure GitHub Actions CI/CD, container hardening, cloud operations, testing, security reviews, and human-directed AI agent collaboration.
 
-I acted as the technical lead and retained responsibility for architecture, technical decisions, security boundaries, AWS access, cost control, deployment approval, validation, and teardown. Specialized AI agents supported research, architecture review, local implementation, testing, troubleshooting, and documentation under explicit read-only and approval constraints. The repository documents the complete engineering lifecycle — decisions, issues encountered, verification results, deployment, and teardown.
+I led the architecture, technical decisions, security boundaries, AWS access, cost control, deployment approvals, validation, and teardown. Specialized AI agents supported research, architecture review, local implementation, testing, troubleshooting, and documentation under explicit read-only and approval constraints. The repository documents the complete engineering lifecycle — decisions, issues encountered, verification results, deployment, and teardown.
 
 ---
 
 ## Technical Project Overview
 
-**In plain English:** This project takes an existing web application ([IT Tools](https://github.com/CorentinTh/it-tools), a Vue 3 + Vite utility suite), packages it into a locked-down Docker container, and runs it on AWS inside a private network behind an HTTPS load balancer — with automated builds, deployments, health monitoring, and billing alerts managed as code rather than manual console clicks. Once verified end-to-end, the entire environment was intentionally torn down so no recurring AWS charges continue.
+This project takes an existing web application ([IT Tools](https://github.com/CorentinTh/it-tools), a Vue 3 + Vite utility suite), packages it into a locked-down Docker container, and runs it on AWS inside a private network behind an HTTPS load balancer — with automated builds, deployments, health monitoring, and billing alerts managed as code rather than manual console clicks. Once verified end-to-end, I tore down the entire environment so no recurring AWS charges continue.
 
 **Technical architecture:**
 - **Application & Container:** Vue 3 + Vite 4 + TypeScript frontend (`app/`, GNU GPLv3) built in a multi-stage `Dockerfile` (`node:22-alpine` builder → digest-pinned `nginx:1.28-alpine` runtime) running as non-root `UID 101:101` on port `8080`, with `readonlyRootFilesystem = true`, dropped Linux capabilities, stdout/stderr logs, security headers, and `404` handling for missing `/assets/*` files.
@@ -70,12 +70,12 @@ Full role boundaries and cross-review details: [docs/AGENT_TEAM_AND_ORCHESTRATIO
 
 ## Intentional Teardown & Cost Control
 
-After live verification succeeded (`HTTP/2 200` on `/` and `/health`, `TLS verify: 0`, `404` on `/assets/missing.js`, `301` HTTP → HTTPS redirect, and `deploy.yml` rolling update in `1m12s`), the environment was **intentionally destroyed** to prevent unnecessary recurring charges (~$73–$77/mo always-on in `us-west-1`). Treating teardown as a planned milestone demonstrates cost awareness, clean lifecycle management, and responsible cloud engineering.
+After live verification succeeded (`HTTP/2 200` on `/` and `/health`, `TLS verify: 0`, `404` on `/assets/missing.js`, `301` HTTP → HTTPS redirect, and `deploy.yml` rolling update in `1m12s`), I **intentionally destroyed** the environment to avoid ongoing charges (~$73–$77/mo always-on in `us-west-1`). Teardown was treated as a planned final step so recurring spend dropped back to `$0` once validation was complete.
 
 **Verified teardown results:**
 - **`52 of 52`** targeted `dev` resources destroyed via `terraform-destroy.yml` (`3m10s`, zero errors) after clearing ECR images.
 - **Direct AWS CLI checks (`us-west-1`)** returned empty / `None` for project ALBs, NAT Gateways, Elastic IPs, non-default VPCs, ECS clusters, ECR repositories, ACM certificates, CloudWatch log groups, CloudWatch alarms, SNS topics, and AWS Budgets.
-- **Remote state cleanup:** All **`41`** object versions and delete markers were deleted from the versioned Terraform state bucket (`Bucket is completely empty`), and bootstrap teardown was executed locally (temporarily removing `prevent_destroy = true`). *(Note: final post-bootstrap blank CLI output for S3/OIDC/IAM roles was not pasted into retained verification logs.)*
+- **Remote state cleanup:** All **`41`** object versions and delete markers were deleted from the versioned Terraform state bucket (`Bucket is completely empty`), and bootstrap teardown was executed locally (temporarily removing `prevent_destroy = true`). *(Final post-bootstrap empty S3/OIDC/IAM CLI output was not captured in the saved verification notes.)*
 - **Root domain unaffected:** `provisionglobal.org` retained its original `A` record and responded `HTTP 302` (`TLS verify: 0`) before, during, and after teardown.
 
 ---
