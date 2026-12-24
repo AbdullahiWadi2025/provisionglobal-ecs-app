@@ -1,16 +1,16 @@
 # Case Study: Migrating & Deploying a Containerized Web Application on AWS ECS Fargate
 
 **Prepared for:** Provision Global  
-**Live Demonstration:** [https://app.provisionglobal.org](https://app.provisionglobal.org)  
+**Demonstration Endpoint:** `https://app.provisionglobal.org` *(deployed, verified live over HTTPS, and subsequently torn down to avoid idle cloud spend)*  
 **Environment:** AWS (`us-west-1`) · **IaC:** Terraform · **CI/CD:** GitHub Actions (OIDC)
 
 ---
 
 ## Executive Summary
 
-Provision Global deployed a live, HTTPS-secured web application (`it-tools`, a browser-based suite of developer utilities) onto a fresh AWS account using **Amazon ECS Fargate**, **Terraform**, and **passwordless GitHub Actions CI/CD** — **without interrupting the existing root business website (`provisionglobal.org`)**.
+Provision Global designed, deployed, verified live, and cleanly tore down an HTTPS-secured web application (`it-tools`, a browser-based suite of developer utilities) on a fresh AWS account using **Amazon ECS Fargate**, **Terraform**, and **passwordless GitHub Actions CI/CD** — **without interrupting the existing root business website (`provisionglobal.org`)**.
 
-This deployment serves as a transparent reference architecture demonstrating how small and mid-sized businesses can move applications to AWS safely, repeatably, and with clear visibility into security and ongoing cloud costs.
+This completed lifecycle serves as a transparent reference architecture demonstrating how small and mid-sized businesses can move applications to AWS safely, repeatably, and with clear visibility into security and ongoing cloud costs — including pausing spend completely when an environment is no longer needed.
 
 ---
 
