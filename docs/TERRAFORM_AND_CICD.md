@@ -32,7 +32,7 @@ This document reflects the **actual** Terraform modules under `infra/` and GitHu
   - `region = us-west-1`
   - `encrypt = true`
   - `use_lockfile = true` (**native Terraform S3 locking** — no DynamoDB table required)
-- **Honest note:** `infra/bootstrap/` state is currently stored **locally** on the operator's Mac (not in S3) because bootstrap creates the S3 state bucket itself. Back up that state file securely off-repo and never commit it.
+- **Honest note:** `infra/bootstrap/` state was stored **locally** on the operator's Mac (not in S3) because bootstrap created the S3 state bucket itself. During future redeploys, back up that state file securely off-repo and never commit it.
 
 ### Client-Specific Config Delivery (Without Committing Secrets)
 Real `*.tfvars` files (containing domain and alert email) are gitignored. In CI, `terraform.yml` and `terraform-destroy.yml` resolve variable files in this order:

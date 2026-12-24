@@ -21,10 +21,8 @@ This document summarizes **verified outcomes** from the full lifecycle (design â
   - ECR emptied (parent manifest list + 2 child digests removed cleanly)
   - `terraform-destroy.yml` destroyed **`52/52`** `dev` resources (`3m10s`, zero errors)
   - Direct AWS CLI checks confirmed **`0`** ALBs, **`0`** NAT GWs, **`0`** EIPs, **`0`** non-default VPCs, **`0`** ECS clusters, **`0`** ECR repos, **`0`** ACM certs, **`0`** log groups/alarms, **`0`** SNS topics, and **`None`** budgets in `us-west-1`
-  - Bootstrap S3 state bucket emptied (`41` object versions/delete markers removed) and bootstrap stack destroyed
+  - Bootstrap S3 state bucket emptied (`41` object versions/delete markers removed â€” verified verbatim) and bootstrap stack destroyed locally *(final blank S3/OIDC/IAM CLI output was not captured in the saved verification notes)*
 - **Clean repository separation:** Standalone private repository (`provisionglobal-ecs-app`) created with a single clean commit, zero old screenshots/history, zero sensitive metadata, and original public repository restored byte-for-byte to its August 2026 commit and detached from the new AWS account.
-
-*(No fabricated time-savings percentages or synthetic traffic metrics are claimed.)*
 
 ---
 
