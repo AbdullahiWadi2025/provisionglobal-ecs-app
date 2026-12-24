@@ -214,11 +214,18 @@ rm -f infra/tfdestroy
 ```
 
 ### Option B — Via GitHub Actions (`terraform-destroy.yml`)
-Currently **`enable_destroy_role = false`** in `infra/bootstrap/terraform.tfvars`, so the automated destroy role is intentionally disabled. To use `terraform-destroy.yml`, first enable `enable_destroy_role = true` in bootstrap, set `AWS_ROLE_TF_DESTROY_ARN`, configure the `destroy` GitHub Environment (with required reviewer), then dispatch with `environment=dev` and `confirm=DESTROY`.
+By default **`enable_destroy_role = false`** in `infra/bootstrap/terraform.tfvars.example` so the automated destroy role stays disabled until needed. For the executed teardown, `enable_destroy_role = true` was applied in bootstrap, `AWS_ROLE_TF_DESTROY_ARN` was set, the `destroy` GitHub Environment was created, and `terraform-destroy.yml` ran with `environment=dev` and `confirm=DESTROY` (`52/52` resources destroyed).
+
+### Executed Teardown Notes (Verified Lessons)
+- **ECR manifest lists (`ecr_force_delete = false`):** `aws ecr batch-delete-image` must remove the parent manifest list digest **before** child image digests (otherwise ECR returns `ImageReferencedByManifestList`). Run `list-images` again and delete remaining child digests until `"imageIds": []`.
+- **Full bootstrap teardown (`infra/bootstrap/`, optional for `$0/mo`):**
+  1. Remove all S3 object versions **and** delete markers via `s3api list-object-versions` + `s3api delete-objects` (versioned buckets cannot be deleted while any version or marker remains).
+  2. Temporarily remove `lifecycle { prevent_destroy = true }` locally on `aws_s3_bucket.tfstate`, run `terraform -chdir=infra/bootstrap plan -destroy` and `apply`, then restore the file so repo safety defaults remain intact.
+  3. Confirm via AWS CLI that S3 buckets, OIDC providers, and `it-tools-*` IAM roles all return empty.
 
 ### Post-Destroy Cost Verification
 Confirm in the AWS Console (`us-west-1`) that:
 - `it-tools-dev-alb` is gone
 - NAT Gateway is `deleted` (takes a few minutes) and its Elastic IP is released
 - ECS cluster has 0 running tasks
-- Check AWS Cost Explorer 24–48 hours later to confirm hourly charges dropped near `$0` (only tiny S3 state / retained ECR image storage persists).
+- Check AWS Cost Explorer 24–48 hours later to confirm hourly charges dropped to `$0` (remove the two optional DNS `CNAME` records if retiring the subdomain; never touch the root `provisionglobal.org` `A` record).

@@ -1,6 +1,6 @@
 # Architecture Documentation
 
-> **Live Endpoint:** `https://app.provisionglobal.org` · **Region:** `us-west-1` · **Environment:** `dev`
+> **Lifecycle Status:** **Deployed, verified live over HTTPS at `https://app.provisionglobal.org`, and cleanly torn down** (`52/52` `dev` resources and bootstrap state removed; currently offline). · **Region:** `us-west-1` · **Environment:** `dev`
 >
 > All account IDs, emails, and resource-specific IDs/IPs are intentionally replaced with placeholders (`<AWS_ACCOUNT_ID>`, `<ALERT_EMAIL>`, `<TF_STATE_BUCKET>`) for safe sharing.
 

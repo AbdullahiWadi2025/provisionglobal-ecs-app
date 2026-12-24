@@ -1,6 +1,6 @@
 # Security, Cost & Reliability
 
-> **Transparency Principle:** Every control below is marked as **Implemented** (live in `dev`), **Coded / Optional** (disabled in `dev`), or **Not Yet Implemented**. Cost figures are estimates based on published AWS `us-west-1` pricing as of December 2026 — always verify actual charges in AWS Cost Explorer / AWS Pricing Calculator.
+> **Transparency Principle:** Every control below reflects what was **Implemented** while `dev` ran (subsequently torn down cleanly — currently offline at `$0` ongoing `dev` compute/networking spend), **Coded / Optional** (disabled in `dev`), or **Not Yet Implemented**. Cost figures are estimates based on published AWS `us-west-1` pricing as of December 2026 — always verify actual charges in AWS Cost Explorer / AWS Pricing Calculator.
 
 ---
 

@@ -99,4 +99,16 @@ Tools such as **Trivy, Checkov, TFLint, Hadolint, actionlint, and Gitleaks** wer
 - **Live post-deploy failures:** 5 CloudWatch alarms (`UnHealthyHostCount`, ALB `5XX`, Target `5XX`, CPU >80%, Memory >80%) notify the confirmed SNS email topic.
 
 ### Deployment Lifecycle Verification
-This repository starts with a clean history separated from the initial rollout repository. Before running CI/CD writes from this repository, confirm that the 4 IAM OIDC role trust policies in AWS point to this repository's immutable subject prefix (`repo:<OWNER>@<OWNER_ID>/provisionglobal-ecs-app@<REPO_ID>`) and that all repository variables and `TFVARS_B64` are configured.
+This repository starts with a clean history separated from the initial rollout repository. The full `dev` stack and bootstrap resources were subsequently **torn down cleanly** (`52/52` `dev` resources destroyed via `terraform-destroy.yml`, followed by emptying and removing the bootstrap S3 state bucket and IAM roles). Before redeploying from this repository, re-run `infra/bootstrap/` (adding `"budgets:ListTagsForResource"` to `tf_plan`), confirm all 4–5 IAM OIDC role trust policies match this repository's immutable subject prefix (`repo:<OWNER>@<OWNER_ID>/provisionglobal-ecs-app@<REPO_ID>`), and set the repository variables and `TFVARS_B64` secret.
+
+---
+
+## 3. Docker Container Build & Hardening
+
+- **Multi-stage `Dockerfile`:**
+  - *Builder stage:* Digest-pinned `node:22-alpine`, installs `pnpm@9.11.0`, runs `pnpm install --frozen-lockfile`, builds static bundle with `VITE_VERCEL_ENV=production` (excludes demo routes).
+  - *Runtime stage:* Digest-pinned `nginx:1.28-alpine`, copies built `/app/dist` as root-owned read-only assets to `/usr/share/nginx/html`, runs as **`USER 101:101`**, exposes `8080`, uses `STOPSIGNAL SIGQUIT`, and defines a JSON exec `HEALTHCHECK` against `http://127.0.0.1:8080/health`.
+- **Nginx configuration (`nginx.conf`):**
+  - Writes PID and temp directories under `/tmp` (paired on ECS Fargate with the 1-second `tmp-init` container because Fargate mounts empty ephemeral volumes as `root:root 0755`).
+  - Streams `access_log /dev/stdout` and `error_log /dev/stderr warn` for CloudWatch Logs; sets `access_log off;` on `/health` to eliminate noisy probe traffic.
+  - Hides server version (`server_tokens off`), returns `404` on missing `/assets/*` files instead of SPA HTML, and applies global security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS, CSP) plus `Cache-Control` via `map $uri $cache_control`.
